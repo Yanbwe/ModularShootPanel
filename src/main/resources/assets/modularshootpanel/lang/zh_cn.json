@@ -1,5 +1,8 @@
 {
   "modularshootpanel.panel.empty.hint": "未选择枪械，Shift+中键选择",
+  "modularshootpanel.panel.title": "插件面板",
+  "modularshootpanel.gun.dream_flag": "织梦旗",
+  "modularshootpanel.panel.no_plugins": "尚未安装插件",
   "modularshootpanel.panel.locked_tooltip": "已锁定，不可拆卸",
   "modularshootpanel.panel.uninstall_tooltip": "拆卸插件",
   "modularshootpanel.panel.reset_tooltip": "重置面板位置",
@@ -25,8 +28,6 @@
   "modularshootpanel.configuration.displayMode.GUN_ONLY": "有目标枪才显示",
   "modularshootpanel.configuration.panelX": "面板 X 坐标",
   "modularshootpanel.configuration.panelY": "面板 Y 坐标",
-  "modularshootpanel.configuration.opacity": "面板透明度",
-  "modularshootpanel.configuration.opacity.tooltip": "面板背景透明度（0.2-1.0）。",
   "modularshootpanel.configuration.highlightInstallArea": "安装区高亮",
   "modularshootpanel.configuration.highlightInstallArea.tooltip": "拖拽插件时高亮光标所在的安装区。"
 }

@@ -85,7 +85,7 @@ public final class PanelClientNetHandler {
             player.containerMenu.setCarried(ItemStack.EMPTY);
             TargetGunManager.getInstance().markDirty();
             PanelSound.playGunSlotSound(player,
-                    PanelOverlayRenderer.getCurrentGun(), PanelSound.INSTALL_SOUND_SLOT);
+                    TargetGunManager.getInstance().getTargetGun(player), PanelSound.INSTALL_SOUND_SLOT);
         } else {
             // Failure: the server did not consume the material, so put it back
             // where it was picked up from.
@@ -121,7 +121,7 @@ public final class PanelClientNetHandler {
         if (payload.success()) {
             TargetGunManager.getInstance().markDirty();
             PanelSound.playGunSlotSound(player,
-                    PanelOverlayRenderer.getCurrentGun(), PanelSound.UNINSTALL_SOUND_SLOT);
+                    TargetGunManager.getInstance().getTargetGun(player), PanelSound.UNINSTALL_SOUND_SLOT);
         }
         player.displayClientMessage(payload.message(), true);
     }

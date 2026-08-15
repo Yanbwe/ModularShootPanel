@@ -1,0 +1,34 @@
+{
+  "name": "lang:modularshootpanel.gun.dream_flag",
+  "texture": "modularshootpanel:textures/item/dream_flag.png",
+  "stats": {
+    "modularshoot:hit_damage": 10.0,
+    "modularshoot:fire_rate": 1.0,
+    "modularshoot:range": 30.0,
+    "modularshoot:bullet_speed": 20.0,
+    "modularshoot:accuracy_yaw": 8.0,
+    "modularshoot:accuracy_pitch": 8.0,
+    "modularshoot:entity_penetration": 1.0,
+    "modularshoot:bullet_size": 0.6,
+    "modularshoot:pellet_count": 1.0
+  },
+  "traits": {},
+  "slots": {
+    "modularshoot:example_melee": 16,
+    "modularshoot:example_support": 16,
+    "modularshoot:example_magic": 16,
+    "modularshoot:example_gun": 16,
+    "modularshoot:barrel": 16,
+    "modularshoot:accessory": 16
+  },
+  "sounds": {
+    "shoot": "minecraft:entity.player.attack.sweep",
+    "hit_entity": "minecraft:entity.generic.hurt",
+    "hit_block": "minecraft:block.stone.hit",
+    "plugin_install": "minecraft:block.note_block.pling",
+    "plugin_uninstall": "minecraft:block.note_block.bass"
+  },
+  "extra_values": {
+    "modularshoot:demo_rarity": 10
+  }
+}

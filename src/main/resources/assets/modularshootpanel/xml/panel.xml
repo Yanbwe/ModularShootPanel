@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ldlib2-ui xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+           xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/Low-Drag-MC/LDLib2/refs/heads/1.21/ldlib2-ui.xsd">
+    <stylesheet location="ldlib2:lss/ore.lss"/>
+    <root id="panel_root" class="panel_bg" style="width: 92; max-height: 60%">
+        <!-- 标题行：面板标题 + 收起/展开按钮 -->
+        <element id="panel_header" style="flex-direction: row; gap-all: 4">
+            <label id="panel_title" style="height: 10; flex-grow: 1">插件面板</label>
+            <button id="panel_toggle" text="−" style="width: 12; height: 10"/>
+        </element>
+        <scroller-view id="panel_scroller" style="flex-shrink: 1; min-height: 0">
+            <element id="panel_content" style="flex-direction: column; gap-all: 4">
+                <!-- 枪械槽 + 枪械名（枪名在槽位右侧，数据绑定填入真实枪名） -->
+                <element style="flex-direction: row; gap-all: 4">
+                    <item-slot id="gun_slot" item="minecraft:diamond_sword" style="width: 18; height: 18"/>
+                    <label id="gun_name" style="width: 56; text-wrap: wrap">枪械名</label>
+                </element>
+                <!-- 种类容器模板（运行时克隆；名称与数量分两行显示） -->
+                <element id="type_accessory" class="preview_bg">
+                    <label id="type_name" style="height: 9; text-wrap: wrap">配件</label>
+                    <label id="type_count" style="height: 8">(4/6)</label>
+                    <element style="flex-direction: row; flex-wrap: wrap; gap-all: 3">
+                        <item-slot id="accessory_slot_0" item="minecraft:stone" style="width: 18; height: 18"/>
+                        <item-slot id="accessory_slot_1" item="minecraft:stone" style="width: 18; height: 18"/>
+                        <item-slot id="accessory_slot_2" item="minecraft:stone" style="width: 18; height: 18"/>
+                        <item-slot id="accessory_slot_3" item="minecraft:stone" style="width: 18; height: 18"/>
+                    </element>
+                </element>
+                <!-- 静态预览容器（运行时移除，仅编辑器预览用） -->
+                <element id="type_barrel" class="preview_bg">
+                    <label style="height: 9">枪管</label>
+                    <label style="height: 8">(1/2)</label>
+                    <element style="flex-direction: row; flex-wrap: wrap; gap-all: 3">
+                        <item-slot id="barrel_slot_0" item="minecraft:stone" style="width: 18; height: 18"/>
+                    </element>
+                </element>
+                <element id="type_magic" class="preview_bg">
+                    <label style="height: 9">魔法</label>
+                    <label style="height: 8">(0/1)</label>
+                    <element style="flex-direction: row; flex-wrap: wrap; gap-all: 3">
+                    </element>
+                </element>
+            </element>
+        </scroller-view>
+    </root>
+</ldlib2-ui>

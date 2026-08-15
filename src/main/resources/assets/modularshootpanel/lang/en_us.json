@@ -1,5 +1,8 @@
 {
   "modularshootpanel.panel.empty.hint": "No gun selected. Shift + Middle Click to select.",
+  "modularshootpanel.panel.title": "Plugin Panel",
+  "modularshootpanel.gun.dream_flag": "Dream Flag",
+  "modularshootpanel.panel.no_plugins": "No plugins installed",
   "modularshootpanel.panel.locked_tooltip": "Locked, cannot uninstall",
   "modularshootpanel.panel.uninstall_tooltip": "Uninstall plugin",
   "modularshootpanel.panel.reset_tooltip": "Reset panel position",
@@ -25,8 +28,6 @@
   "modularshootpanel.configuration.displayMode.GUN_ONLY": "Only with a target gun",
   "modularshootpanel.configuration.panelX": "Panel X Position",
   "modularshootpanel.configuration.panelY": "Panel Y Position",
-  "modularshootpanel.configuration.opacity": "Panel Opacity",
-  "modularshootpanel.configuration.opacity.tooltip": "Panel background opacity (0.2-1.0).",
   "modularshootpanel.configuration.highlightInstallArea": "Highlight Install Area",
   "modularshootpanel.configuration.highlightInstallArea.tooltip": "Highlight the install area under the cursor while dragging a plugin."
 }

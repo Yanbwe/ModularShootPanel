@@ -29,6 +29,10 @@ sourceSets.main.resources {
 repositories {
     // Use the locally-published ModularShoot framework artifact.
     mavenLocal()
+    // LDLib2 UI library (Modrinth Maven).
+    maven { url = "https://api.modrinth.com/maven" }
+    // kotlin-stdlib and other JVM libs (LDLib2 API surfaces Kotlin types).
+    mavenCentral()
     // Add here additional repositories if required by some of the dependencies below.
 }
 
@@ -123,6 +127,11 @@ configurations {
 
 dependencies {
     implementation "org.yanbwe.modularshoot:modularshoot:${modularshoot_version}"
+
+    // LDLib2 UI library (mod id: ldlib2, jarJar-bundles kotlin-stdlib/yoga/taffy).
+    implementation "maven.modrinth:ldlib:mc1.21.1-2.2.35-neoforge"
+    // LDLib2's public API surfaces Kotlin types; needed at compile time.
+    implementation "org.jetbrains.kotlin:kotlin-stdlib:2.1.20"
 
     // Example optional mod dependency with JEI
     // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime

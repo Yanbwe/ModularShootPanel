@@ -55,9 +55,6 @@ public final class PanelConfig {
      */
     private static final ModConfigSpec.IntValue PANEL_Y;
 
-    /** Panel background opacity, in {@code [0.2, 1.0]}. */
-    private static final ModConfigSpec.DoubleValue OPACITY;
-
     /** Whether the install area should be highlighted when applicable. */
     private static final ModConfigSpec.BooleanValue HIGHLIGHT_INSTALL_AREA;
 
@@ -68,10 +65,10 @@ public final class PanelConfig {
                 .comment(
                         "When the shoot panel should be displayed on screen.",
                         "ALWAYS  : the panel is always visible.",
-                        "GUN_ONLY: the panel is visible only while a shootable gun is equipped.",
-                        "Default: ALWAYS.")
+                        "GUN_ONLY: the panel is visible only while a target gun is selected.",
+                        "Default: GUN_ONLY.")
                 .translation("modularshootpanel.configuration.displayMode")
-                .defineEnum("displayMode", DisplayMode.ALWAYS);
+                .defineEnum("displayMode", DisplayMode.GUN_ONLY);
 
         PANEL_X = builder
                 .comment(
@@ -88,14 +85,6 @@ public final class PanelConfig {
                         "Range -1 to 4000, default -1.")
                 .translation("modularshootpanel.configuration.panelY")
                 .defineInRange("panelY", -1, -1, 4000);
-
-        OPACITY = builder
-                .comment(
-                        "Opacity of the panel background, in the range 0.2-1.0.",
-                        "0.85 (85%) is the default.",
-                        "Range 0.2 to 1.0, default 0.85.")
-                .translation("modularshootpanel.configuration.opacity")
-                .defineInRange("opacity", 0.85, 0.2, 1.0);
 
         HIGHLIGHT_INSTALL_AREA = builder
                 .comment(
@@ -124,11 +113,6 @@ public final class PanelConfig {
     /** Returns the custom panel Y position, or {@code -1} if not customized. */
     public static int getPanelY() {
         return PANEL_Y.get();
-    }
-
-    /** Returns the panel background opacity, in {@code [0.2, 1.0]}. */
-    public static float getOpacity() {
-        return OPACITY.get().floatValue();
     }
 
     /** Returns whether the install area highlight is enabled. */
