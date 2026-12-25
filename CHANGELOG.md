@@ -1,6 +1,6 @@
 # 更新记录 / Changelog
 
-## [Unreleased]
+## [1.0.2] - 2026-12-25
 
 - 适配 ModularShoot 0.4.0：框架依赖改为从 Maven 仓库解析 0.4.0，需与 ModularShoot 0.4.0 及以上搭配使用
 - 面板的插件音效、目标枪械刷新与安装/拆卸操作改用 ModularShoot 0.4.0 的公共 API，不再直接依赖框架内部实现
