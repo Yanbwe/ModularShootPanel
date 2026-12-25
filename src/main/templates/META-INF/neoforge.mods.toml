@@ -88,7 +88,7 @@ ModularShoot: Panel
 [[dependencies.${mod_id}]]
     modId="modularshoot"
     type="required"
-    versionRange="[0.1.7,)"
+    versionRange="[0.4.0,)"
     ordering="NONE"
     side="BOTH"
 

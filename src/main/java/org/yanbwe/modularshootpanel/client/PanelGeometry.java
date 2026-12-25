@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import org.yanbwe.modularshoot.ModularShootAPI;
+import org.yanbwe.modularshoot.api.ModularShootAPI;
 import org.yanbwe.modularshoot.component.PluginInstance;
 import org.yanbwe.modularshoot.plugin.PluginTypeDefinition;
 

@@ -27,8 +27,12 @@ sourceSets.main.resources {
 }
 
 repositories {
-    // 本地 ModularShoot 框架 jar（由 ../ModularShoot 构建产出，本地开发用）
-    flatDir { dirs '../ModularShoot/build/libs' }
+    // 本地已发布的 ModularShoot 0.4.0（在框架仓执行 publishToMavenLocal 后位于 ~/.m2/repository）
+    mavenLocal {
+        content {
+            includeGroup 'org.yanbwe.modularshoot'
+        }
+    }
 
     // CI 环境：从 GitHub Packages 拉取框架 jar（GitHub Packages 强制要求认证，
     // 本地无 GITHUB_TOKEN 时跳过注册，避免匿名 401 导致构建失败）

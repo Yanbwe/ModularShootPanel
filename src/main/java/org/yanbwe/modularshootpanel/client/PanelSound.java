@@ -1,13 +1,9 @@
 package org.yanbwe.modularshootpanel.client;
 
-import java.util.Objects;
-
 import javax.annotation.Nullable;
 
-import org.yanbwe.modularshoot.component.GunData;
-import org.yanbwe.modularshoot.component.ModularShootDataComponents;
-import org.yanbwe.modularshoot.registry.gun.GunRegistry;
-import org.yanbwe.modularshoot.registry.gun.GunSounds;
+import org.yanbwe.modularshoot.api.GunSoundsView;
+import org.yanbwe.modularshoot.api.ModularShootAPI;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.sounds.SoundEvent;
@@ -52,12 +48,11 @@ public final class PanelSound {
      * Plays the gun's sound for the given slot (e.g. install or uninstall) at
      * the player, if every required piece resolves.
      *
-     * <p>Resolution chain (all-or-nothing): a non-null, non-empty {@code gun}
-     * carrying a {@code GUN_DATA} component whose {@link GunData#gunId()} still
-     * resolves through {@link GunRegistry#getGun} to a definition that declares
-     * the requested {@code slot} in its {@code sounds} map, whose sound id is
-     * actually registered in {@link BuiltInRegistries#SOUND_EVENT}. Any link
-     * missing → the method plays nothing (silent, no error).</p>
+     * <p>Resolution chain (all-or-nothing) through the public API: a non-null,
+     * non-empty {@code gun} whose gun id still resolves to a gun definition
+     * that declares the requested {@code slot} in its {@code sounds} map, whose
+     * sound id is actually registered in {@link BuiltInRegistries#SOUND_EVENT}.
+     * Any link missing → the method plays nothing (silent, no error).</p>
      *
      * <p>When the definition also declares {@code sound_range}, the resolved
      * {@link SoundEvent} is replaced by a fixed-range variant so the sound is
@@ -76,25 +71,31 @@ public final class PanelSound {
         if (gun == null || gun.isEmpty()) {
             return;
         }
-        GunData data = gun.get(ModularShootDataComponents.GUN_DATA.get());
-        if (data == null) {
+        // Resolve the gun definition's sounds view, the slot's sound id, the
+        // registered SoundEvent (filtering unregistered ids), and the optional
+        // fixed-range override — all in one silent-if-any-absent chain.
+        ModularShootAPI.getGunId(gun)
+                .flatMap(gunId -> ModularShootAPI.getGunSounds(gunId, player.level().registryAccess()))
+                .ifPresent(sounds -> playSlotSound(player, sounds, slot));
+    }
+
+    /**
+     * Plays one slot of a resolved sounds view at the player, if the slot's
+     * sound id is registered.
+     *
+     * @param player the local (client) player to emit the sound at
+     * @param sounds the gun definition's sounds view
+     * @param slot   the sound slot name
+     */
+    private static void playSlotSound(Player player, GunSoundsView sounds, String slot) {
+        SoundEvent registered = sounds.get(slot).map(BuiltInRegistries.SOUND_EVENT::get).orElse(null);
+        if (registered == null) {
             return;
         }
-        // Resolve the gun definition, the slot's sound id, the registered
-        // SoundEvent (filtering unregistered ids), and the optional fixed-range
-        // override — all in one silent-if-any-absent chain.
-        GunRegistry.getGun(player.level().registryAccess(), data.gunId())
-                .flatMap(def -> GunSounds.get(def, slot)
-                        .map(id -> BuiltInRegistries.SOUND_EVENT.get(id))
-                        .filter(Objects::nonNull)
-                        .map(soundEvent -> GunSounds.getRange(def)
-                                .map(range -> SoundEvent.createFixedRangeEvent(
-                                        soundEvent.getLocation(), range))
-                                .orElse(soundEvent)))
-                .ifPresent(sound -> {
-                    float pitch = 1.5F + 0.35F * (1 - 2 * player.getRandom().nextFloat());
-                    player.level()
-                            .playSound(player, player, sound, SoundSource.PLAYERS, 1.0F, pitch);
-                });
+        SoundEvent sound = sounds.range()
+                .map(range -> SoundEvent.createFixedRangeEvent(registered.getLocation(), range))
+                .orElse(registered);
+        float pitch = 1.5F + 0.35F * (1 - 2 * player.getRandom().nextFloat());
+        player.level().playSound(player, player, sound, SoundSource.PLAYERS, 1.0F, pitch);
     }
 }

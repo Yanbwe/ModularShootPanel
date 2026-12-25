@@ -5,7 +5,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
 
-import org.yanbwe.modularshoot.ModularShootAPI;
+import org.yanbwe.modularshoot.api.ModularShootAPI;
 
 import net.minecraft.world.item.ItemStack;
 
@@ -31,7 +31,7 @@ public final class PanelLogic {
      * {@code gunUuid}.
      *
      * <p>Iterates the given item list and returns the index of the first
-     * stack whose {@link org.yanbwe.modularshoot.component.GunData GunData}
+     * stack whose {@link org.yanbwe.modularshoot.api.GunDataView GunDataView}
      * instance uuid matches {@code gunUuid}. Stacks that carry no
      * {@code gun_data} component (or are empty) are skipped. Returns an empty
      * {@link OptionalInt} when no slot matches, so callers can react to a

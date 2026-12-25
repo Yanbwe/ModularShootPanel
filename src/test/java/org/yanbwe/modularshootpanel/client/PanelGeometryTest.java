@@ -13,12 +13,13 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.yanbwe.modularshoot.component.PluginInstance;
 import org.yanbwe.modularshoot.plugin.PluginTypeDefinition;
-import org.yanbwe.modularshoot.registry.ModularShootRegistries;
 
 import com.mojang.serialization.Lifecycle;
 
 import net.minecraft.core.MappedRegistry;
+import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 
 /**
@@ -237,10 +238,14 @@ class PanelGeometryTest {
      * @return a fresh immutable {@link RegistryAccess}
      */
     private static RegistryAccess accessWith(TypeEntry... entries) {
+        // The plugin-type registry key is part of the public data contract
+        // (modularshoot:plugin_types); only the key is needed to stub it here.
+        ResourceKey<Registry<PluginTypeDefinition>> key = ResourceKey.createRegistryKey(
+                ResourceLocation.fromNamespaceAndPath("modularshoot", "plugin_types"));
         MappedRegistry<PluginTypeDefinition> types = new MappedRegistry<>(
-                ModularShootRegistries.PLUGIN_TYPES_KEY, Lifecycle.stable());
+                key, Lifecycle.stable());
         for (TypeEntry e : entries) {
-            net.minecraft.core.Registry.register(types, e.id(), e.def());
+            Registry.register(types, e.id(), e.def());
         }
         return new RegistryAccess.ImmutableRegistryAccess(
                 List.of(types));

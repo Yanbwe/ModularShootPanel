@@ -38,8 +38,12 @@ Drag the panel anywhere (position is saved automatically), collapse it to a titl
 
 # 依赖 / Requirements
 
-- **[ModularShoot](https://github.com/Yanbwe/ModularShoot)**（框架，必需 / required）(>=0.1.7)
+- **[ModularShoot](https://github.com/Yanbwe/ModularShoot)**（框架，必需 / required）(>=0.4.0)
 - **LDLib2**（UI 库，必需 / required）
+
+面板只通过 ModularShoot 的公共 API 接入，框架依赖从 Maven 仓库解析（本地开发用 mavenLocal，CI 用 GitHub Packages）。Panel 1.0.x 需要 ModularShoot 0.4.0 及以上版本，不兼容 0.3.x 及更早版本。
+
+The panel integrates only through ModularShoot's public API and resolves it from Maven repositories (mavenLocal for local development, GitHub Packages in CI). Panel 1.0.x requires ModularShoot 0.4.0 or newer and is not compatible with 0.3.x or earlier.
 
 # 许可证 / License
 

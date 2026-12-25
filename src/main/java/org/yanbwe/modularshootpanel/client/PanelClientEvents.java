@@ -3,7 +3,7 @@ package org.yanbwe.modularshootpanel.client;
 import java.util.Optional;
 import java.util.UUID;
 
-import org.yanbwe.modularshoot.ModularShootAPI;
+import org.yanbwe.modularshoot.api.ModularShootAPI;
 import org.yanbwe.modularshoot.component.PluginInstance;
 import org.yanbwe.modularshootpanel.ModularShootPanel;
 import org.yanbwe.modularshootpanel.client.ui.PanelUiHost;

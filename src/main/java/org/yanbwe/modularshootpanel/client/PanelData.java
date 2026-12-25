@@ -7,11 +7,9 @@ import java.util.Optional;
 
 import javax.annotation.Nullable;
 
-import org.yanbwe.modularshoot.ModularShootAPI;
-import org.yanbwe.modularshoot.client.tooltip.TooltipUtils;
+import org.yanbwe.modularshoot.api.ModularShootAPI;
+import org.yanbwe.modularshoot.api.PluginView;
 import org.yanbwe.modularshoot.component.PluginInstance;
-import org.yanbwe.modularshoot.degradation.PluginDegradationHandler;
-import org.yanbwe.modularshoot.plugin.PluginDefinition;
 import org.yanbwe.modularshoot.plugin.PluginTypeDefinition;
 
 import net.minecraft.ChatFormatting;
@@ -80,9 +78,9 @@ public record PanelData(
 
         List<PluginRow> rows = new ArrayList<>(plugins.size());
         for (PluginInstance instance : plugins) {
-            Optional<PluginDefinition> defOpt =
+            Optional<PluginView> defOpt =
                     ModularShootAPI.getPluginDefinition(access, instance.pluginId());
-            PluginDefinition def = defOpt.orElse(null);
+            PluginView def = defOpt.orElse(null);
             Component name = buildPluginName(instance, def);
             Component typeName = buildTypeName(access, instance.installedTypeId());
             rows.add(new PluginRow(instance, def, name, typeName, instance.locked()));
@@ -108,27 +106,27 @@ public record PanelData(
      * Builds a plugin row's display name component.
      *
      * <p>When the definition exists, the name is
-     * {@link TooltipUtils#resolveText(String)} of the definition's
+     * {@link PanelTextUtils#resolveText(String)} of the definition's
      * {@code name} (falling back to the plugin id path when the name is empty
      * or absent), recoloured with the definition's {@code color} when
      * present. When the definition is missing (degraded) the grey
-     * {@link PluginDegradationHandler#getDegradedPluginName} fallback is used.</p>
+     * {@link PanelTextUtils#degradedPluginName} fallback is used.</p>
      *
      * @param instance the installed plugin instance
      * @param def      the plugin's definition, or {@code null} when degraded
      * @return the resolved {@link Component} name
      */
     private static Component buildPluginName(
-            PluginInstance instance, @Nullable PluginDefinition def) {
+            PluginInstance instance, @Nullable PluginView def) {
         if (def == null) {
-            return PluginDegradationHandler.getDegradedPluginName(instance);
+            return PanelTextUtils.degradedPluginName(instance);
         }
         String name = def.name().filter(s -> !s.isEmpty())
                 .orElse(instance.pluginId().getPath());
-        MutableComponent comp = TooltipUtils.resolveText(name);
+        MutableComponent comp = PanelTextUtils.resolveText(name);
         Optional<String> color = def.color();
         if (color.isPresent()) {
-            comp = comp.withColor(TooltipUtils.parseHexColor(color.get()));
+            comp = comp.withColor(PanelTextUtils.parseHexColor(color.get()));
         }
         return comp;
     }
@@ -155,10 +153,10 @@ public record PanelData(
         }
         PluginTypeDefinition def = defOpt.get();
         String name = def.name().filter(s -> !s.isEmpty()).orElse(typeId.getPath());
-        MutableComponent comp = TooltipUtils.resolveText(name);
+        MutableComponent comp = PanelTextUtils.resolveText(name);
         Optional<String> color = def.color();
         if (color.isPresent()) {
-            comp = comp.withColor(TooltipUtils.parseHexColor(color.get()));
+            comp = comp.withColor(PanelTextUtils.parseHexColor(color.get()));
         }
         return comp;
     }
@@ -180,11 +178,11 @@ public record PanelData(
         String name = def != null
                 ? def.name().filter(s -> !s.isEmpty()).orElse(typeId.getPath())
                 : typeId.getPath();
-        MutableComponent comp = TooltipUtils.resolveText(name);
+        MutableComponent comp = PanelTextUtils.resolveText(name);
         if (def != null) {
             Optional<String> color = def.color();
             if (color.isPresent()) {
-                comp = comp.withColor(TooltipUtils.parseHexColor(color.get()));
+                comp = comp.withColor(PanelTextUtils.parseHexColor(color.get()));
             }
         }
         return comp;
@@ -225,7 +223,7 @@ public record PanelData(
  */
 record PluginRow(
         PluginInstance instance,
-        @Nullable PluginDefinition def,
+        @Nullable PluginView def,
         Component name,
         Component typeName,
         boolean locked

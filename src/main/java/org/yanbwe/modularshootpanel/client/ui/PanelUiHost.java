@@ -8,10 +8,8 @@ import java.util.Optional;
 
 import javax.annotation.Nullable;
 
-import org.yanbwe.modularshoot.component.ModularShootDataComponents;
-import org.yanbwe.modularshoot.component.PluginData;
+import org.yanbwe.modularshoot.api.ModularShootAPI;
 import org.yanbwe.modularshoot.component.PluginInstance;
-import org.yanbwe.modularshoot.item.ModularShootItems;
 import org.yanbwe.modularshootpanel.ModularShootPanel;
 import org.yanbwe.modularshootpanel.client.PanelConfig;
 import org.yanbwe.modularshootpanel.client.PanelData;
@@ -308,7 +306,7 @@ public final class PanelUiHost {
         ItemStack gunStack = gun != null ? gun : ItemStack.EMPTY;
         selectSlot(GUN_SLOT_ID).ifPresent(slot -> slot.setItem(gunStack));
 
-        rebuildCategoryContainers(data);
+        rebuildCategoryContainers(player, data);
         dataBound = true;
     }
 
@@ -322,9 +320,11 @@ public final class PanelUiHost {
      * "{@code name(installed/capacity)}" summary and its slot-row with one
      * {@link ItemSlot} per installed plugin of that category.</p>
      *
-     * @param data the panel-data snapshot; must not be {@code null}.
+     * @param player the local (client) player supplying registry access for
+     *               plugin stacks; may be {@code null}.
+     * @param data   the panel-data snapshot; must not be {@code null}.
      */
-    private static void rebuildCategoryContainers(PanelData data) {
+    private static void rebuildCategoryContainers(@Nullable Player player, PanelData data) {
         // Remove previous run's dynamic containers.
         clearDynamicContainers();
 
@@ -386,8 +386,15 @@ public final class PanelUiHost {
                     List<PluginInstance> plugins = PanelUiDataBridge.collectPlugins(data, area.typeId());
                     for (int i = 0; i < plugins.size(); i++) {
                         PluginInstance instance = plugins.get(i);
+                        ItemStack pluginStack = buildPluginStack(instance.pluginId(), player);
+                        if (pluginStack == null) {
+                            // The API refuses stacks for plugins whose definition no longer resolves.
+                            ModularShootPanel.LOGGER.warn("[PanelUiHost] no plugin stack for {}; slot skipped",
+                                    instance.pluginId());
+                            continue;
+                        }
                         ItemSlot slot = (ItemSlot) slotTemplate.copy();
-                        slot.setItem(buildPluginStack(instance.pluginId()));
+                        slot.setItem(pluginStack);
                         slot.setId("slot_" + area.typeId().getPath() + "_" + i);
                         slotRow.addChild(slot);
                         SLOT_PLUGINS.put(slot, instance);
@@ -423,16 +430,21 @@ public final class PanelUiHost {
     }
 
     /**
-     * Builds a {@link ModularShootItems#PLUGIN_ITEM} stack carrying the given
-     * plugin id in its {@code PLUGIN_DATA} component.
+     * Builds a plugin stack carrying the given plugin id through the public API.
      *
      * @param pluginId the plugin id to embed in the stack.
-     * @return a fresh plugin {@link ItemStack}.
+     * @param player   the local player supplying registry access; may be
+     *                 {@code null}.
+     * @return a fresh plugin {@link ItemStack}, or {@code null} when no player
+     *         is available or the API cannot build the stack (e.g. the plugin
+     *         definition no longer resolves).
      */
-    private static ItemStack buildPluginStack(ResourceLocation pluginId) {
-        ItemStack stack = ModularShootItems.PLUGIN_ITEM.get().getDefaultInstance();
-        stack.set(ModularShootDataComponents.PLUGIN_DATA.get(), new PluginData(pluginId));
-        return stack;
+    @Nullable
+    private static ItemStack buildPluginStack(ResourceLocation pluginId, @Nullable Player player) {
+        if (player == null) {
+            return null;
+        }
+        return ModularShootAPI.createPluginStack(pluginId, player.registryAccess()).value().orElse(null);
     }
 
     /**
@@ -686,7 +698,7 @@ public final class PanelUiHost {
     private static void updateContainerHighlight(Player player, double mx, double my) {
         UIElement target = null;
         ItemStack carried = player.containerMenu.getCarried();
-        if (!carried.isEmpty() && org.yanbwe.modularshoot.ModularShootAPI.isPlugin(carried, player.registryAccess())) {
+        if (!carried.isEmpty() && ModularShootAPI.isPlugin(carried, player.registryAccess())) {
             target = getContainerAt(mx, my);
         }
         if (target == highlightedContainer) {

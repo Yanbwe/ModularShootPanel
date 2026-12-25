@@ -6,9 +6,11 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
 
-import org.yanbwe.modularshoot.ModularShootAPI;
-import org.yanbwe.modularshoot.plugin.PluginInstallService;
-import org.yanbwe.modularshoot.plugin.UninstallResult;
+import org.yanbwe.modularshoot.api.ApiErrorCode;
+import org.yanbwe.modularshoot.api.ApiResult;
+import org.yanbwe.modularshoot.api.InstallOutcome;
+import org.yanbwe.modularshoot.api.ModularShootAPI;
+import org.yanbwe.modularshoot.api.UninstallOutcome;
 import org.yanbwe.modularshootpanel.network.InstallRequestPacket;
 import org.yanbwe.modularshootpanel.network.InstallResultPacket;
 import org.yanbwe.modularshootpanel.network.UninstallRequestPacket;
@@ -71,9 +73,9 @@ public final class PanelRequestProcessor {
      *       non-single stacks.</li>
      *   <li>Locate the gun slot by instance uuid; reject when absent.</li>
      *   <li>Call {@link ModularShootAPI#installPlugin}, write the returned
-     *       gun copy back to the slot, clear the carried material in
-     *       Survival, and reply success. On failure reply with the service's
-     *       error message.</li>
+     *       gun copy back to the slot, apply the returned consumed plugin
+     *       stack to the carried material in Survival, and reply success. On
+     *       failure reply with the API's error message.</li>
      * </ol>
      *
      * @param player  the sending server player
@@ -123,18 +125,20 @@ public final class PanelRequestProcessor {
         }
         ItemStack gun = player.getInventory().getItem(slot.getAsInt());
 
-        // 4-7. Install, write back copies, and reply.
-        PluginInstallService.InstallResult result =
+        // 4-7. Install, write back the returned copies, and reply.
+        ApiResult<InstallOutcome> result =
                 ModularShootAPI.installPlugin(gun, materialStack, player, payload.preferredTypeId().orElse(null));
-        if (result.success()) {
-            player.getInventory().setItem(slot.getAsInt(), result.installedGun());
+        if (result.isSuccess()) {
+            InstallOutcome outcome = result.value().orElseThrow();
+            player.getInventory().setItem(slot.getAsInt(), outcome.installedGun());
             if (!creative) {
-                player.containerMenu.setCarried(ItemStack.EMPTY);
+                // The API works on copies: apply the consumed carried material here.
+                player.containerMenu.setCarried(outcome.consumedPlugin());
             }
             ctx.reply(new InstallResultPacket(true,
                     Component.translatable("modularshootpanel.install.success")));
         } else {
-            ctx.reply(new InstallResultPacket(false, result.errorMessage()
+            ctx.reply(new InstallResultPacket(false, result.message()
                     .orElse(Component.translatable("modularshootpanel.install.error.generic"))));
         }
     }
@@ -149,7 +153,7 @@ public final class PanelRequestProcessor {
      *   <li>Call {@link ModularShootAPI#uninstallPlugin} (non-force,
      *       returning items), which mutates the gun stack directly.</li>
      *   <li>Write the (possibly modified) gun back to the slot; on failure map
-     *       the {@link UninstallResult.Reason} to a localizable message.</li>
+     *       the {@link ApiErrorCode} to a localizable message.</li>
      * </ol>
      *
      * @param player  the sending server player
@@ -181,24 +185,28 @@ public final class PanelRequestProcessor {
         }
         ItemStack gun = player.getInventory().getItem(slot.getAsInt());
 
-        // 3-4. Uninstall (mutates the gun stack directly).
-        UninstallResult result =
+        // 3-4. Uninstall (mutates the gun stack directly on success).
+        ApiResult<UninstallOutcome> result =
                 ModularShootAPI.uninstallPlugin(gun, payload.pluginUuid(), player, false, true);
-        if (result.success()) {
+        if (result.isSuccess()) {
             // 5. Non-force + return-items mutates the gun; write it back to
             //    trigger container synchronization.
             player.getInventory().setItem(slot.getAsInt(), gun);
             ctx.reply(new UninstallResultPacket(true,
                     Component.translatable("modularshootpanel.uninstall.success")));
         } else {
-            // 6. Map the reason to a localizable failure message.
-            String key = switch (result.reason()) {
-                case LOCKED -> "modularshootpanel.uninstall.error.locked";
-                case WOULD_OVERFLOW -> "modularshootpanel.uninstall.error.overflow";
-                case UUID_NOT_FOUND -> "modularshootpanel.uninstall.error.not_found";
-                case CANCELED -> "modularshootpanel.uninstall.error.canceled";
-                default -> "modularshootpanel.uninstall.error.not_gun";
-            };
+            // 6. Map the API error code to a localizable failure message.
+            ApiErrorCode code = result.errorCode();
+            String key = "modularshootpanel.uninstall.error.not_gun";
+            if (code != null) {
+                key = switch (code) {
+                    case LOCKED -> "modularshootpanel.uninstall.error.locked";
+                    case WOULD_OVERFLOW -> "modularshootpanel.uninstall.error.overflow";
+                    case INSTANCE_NOT_FOUND -> "modularshootpanel.uninstall.error.not_found";
+                    case CANCELLED -> "modularshootpanel.uninstall.error.canceled";
+                    default -> "modularshootpanel.uninstall.error.not_gun";
+                };
+            }
             ctx.reply(new UninstallResultPacket(false, Component.translatable(key)));
         }
     }

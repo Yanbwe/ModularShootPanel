@@ -4,55 +4,48 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Proxy;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
 
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.yanbwe.modularshoot.component.GunData;
-import org.yanbwe.modularshoot.component.ModularShootDataComponents;
+import org.yanbwe.modularshoot.api.ApiRuntime;
+import org.yanbwe.modularshoot.api.GunDataView;
+import org.yanbwe.modularshoot.api.ModularShootAPI;
+import org.yanbwe.modularshoot.component.PluginInstance;
 
-import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
-import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.registries.DeferredHolder;
 
 /**
- * Unit tests for the pure static helpers in {@link PanelLogic}.
+ * Unit tests for the static helpers in {@link PanelLogic}.
  *
- * <p>{@link PanelLogic} is side-effect free, so its helpers can be tested
- * headlessly once the vanilla registries plus the framework's {@code gun_data}
- * component holder are bootstrapped. That bootstrap is set up in the static
- * initializer below, following the same probe-verified recipe used by the
- * framework's own {@code PluginInstallServiceTest} (FML shim, {@code
- * SharedConstants}, vanilla {@code Bootstrap.bootStrap()}, {@code
- * GameData.unfreezeData()}, then a reflective {@code DeferredHolder} binding
- * for {@code GUN_DATA}). Unlike that test, this one never builds a
- * {@code Level}/{@code Player}, so the FluidType registry and NeoForge
- * attribute registrations it also performs are not needed here.</p>
- *
- * <p>{@code isThrottled} is a pure arithmetic check and needs no bootstrap at
- * all; the other helpers build real {@link ItemStack}s, which requires the
- * bootstrap to be in place.</p>
+ * <p>The helpers build real {@link ItemStack}s, so the static initializer
+ * bootstraps the vanilla registries (FML shim, {@code SharedConstants},
+ * {@code Bootstrap.bootStrap()}, {@code GameData.unfreezeData()}). The
+ * framework's gun data is reached only through the public API: each test
+ * installs a stub {@link ApiRuntime} that answers {@code getGunData} from a
+ * test-local item-to-uuid map, and restores the previous runtime afterwards.</p>
  */
 class PanelLogicTest {
 
-    /**
-     * Whether the {@link ModularShootDataComponents#GUN_DATA} DeferredHolder
-     * could be reflectively bound to a direct {@link Holder} in this JVM.
-     * When {@code false}, the stack-based {@code locateGunSlot} cases are
-     * skipped.
-     */
-    private static final boolean GUN_DATA_BOUND;
+    /** Gun instance uuid per test item, read by the stub API runtime. */
+    private static final Map<Item, UUID> GUN_UUIDS = new HashMap<>();
+
+    /** The runtime installed before the current test, restored afterwards. */
+    private ApiRuntime previousRuntime;
 
     static {
         // FML shim: FeatureFlags.<clinit> -> FeatureFlagLoader needs a
@@ -66,29 +59,86 @@ class PanelLogicTest {
         net.minecraft.server.Bootstrap.bootStrap();
         // Reopen the registries for test-side registration.
         net.neoforged.neoforge.registries.GameData.unfreezeData();
-        GUN_DATA_BOUND = bindComponentHolders();
+    }
+
+    @BeforeEach
+    void installStubRuntime() throws Exception {
+        Field runtimeField = ModularShootAPI.class.getDeclaredField("runtime");
+        runtimeField.setAccessible(true);
+        this.previousRuntime = (ApiRuntime) runtimeField.get(null);
+        GUN_UUIDS.clear();
+        ModularShootAPI.installRuntime(gunDataStub());
+    }
+
+    @AfterEach
+    void restoreRuntime() throws Exception {
+        Field runtimeField = ModularShootAPI.class.getDeclaredField("runtime");
+        runtimeField.setAccessible(true);
+        runtimeField.set(null, this.previousRuntime);
+        GUN_UUIDS.clear();
     }
 
     /**
-     * Binds the {@code GUN_DATA} DeferredHolder to a direct {@link Holder}
-     * wrapping a freshly built {@link DataComponentType}, mirroring the
-     * framework test's probe verdict 4. Failure is tolerated and reported as
-     * {@code false} so dependent tests can be skipped instead of crashing.
-     *
-     * @return {@code true} when the holder is bound and usable in JUnit
+     * Builds a minimal {@link ApiRuntime} whose only meaningful call is
+     * {@code getGunData(ItemStack)}: a non-empty stack whose item is registered
+     * in {@link #GUN_UUIDS} reports that gun instance uuid; everything else has
+     * no gun data. Any other API call fails the test loudly.
      */
-    private static boolean bindComponentHolders() {
-        try {
-            Field holderField = DeferredHolder.class.getDeclaredField("holder");
-            holderField.setAccessible(true);
-            DataComponentType<GunData> gunType = new DataComponentType.Builder<GunData>()
-                    .persistent(GunData.CODEC)
-                    .build();
-            holderField.set(ModularShootDataComponents.GUN_DATA, Holder.direct(gunType));
-            return true;
-        } catch (Exception e) {
-            System.err.println("[PanelLogicTest] GUN_DATA holder bind failed: " + e);
-            return false;
+    private static ApiRuntime gunDataStub() {
+        return (ApiRuntime) Proxy.newProxyInstance(
+                ApiRuntime.class.getClassLoader(),
+                new Class<?>[] {ApiRuntime.class},
+                (proxy, method, args) -> {
+                    switch (method.getName()) {
+                        case "getGunData": {
+                            if (args != null && args.length == 1 && args[0] instanceof ItemStack stack
+                                    && !stack.isEmpty()) {
+                                UUID uuid = GUN_UUIDS.get(stack.getItem());
+                                if (uuid != null) {
+                                    return Optional.of(new StubGunData(uuid));
+                                }
+                            }
+                            return Optional.empty();
+                        }
+                        case "toString":
+                            return "PanelLogicTest-stub";
+                        case "hashCode":
+                            return System.identityHashCode(proxy);
+                        case "equals":
+                            return proxy == args[0];
+                        default:
+                            throw new UnsupportedOperationException(
+                                    "Unexpected API call in PanelLogicTest: " + method.getName());
+                    }
+                });
+    }
+
+    /** Read-only gun data view carrying only an instance uuid. */
+    private record StubGunData(UUID gunInstanceUuid) implements GunDataView {
+
+        @Override
+        public ResourceLocation gunId() {
+            return ResourceLocation.fromNamespaceAndPath("modularshoot", "test_gun");
+        }
+
+        @Override
+        public List<PluginInstance> installedPlugins() {
+            return List.of();
+        }
+
+        @Override
+        public int modifierVersion() {
+            return 0;
+        }
+
+        @Override
+        public CompoundTag state() {
+            return new CompoundTag();
+        }
+
+        @Override
+        public long revision() {
+            return 1L;
         }
     }
 
@@ -158,25 +208,17 @@ class PanelLogicTest {
         assertEquals(OptionalInt.empty(), PanelLogic.locateGunSlot(List.of(), UUID.randomUUID()));
     }
 
-    /**
-     * An inventory full of empty stacks has no gun slot. Exercises {@code
-     * getGunData} on an empty stack, which needs the {@code GUN_DATA} holder
-     * bound.
-     */
+    /** An inventory full of empty stacks has no gun slot. */
     @Test
     void locateGunSlot_allEmptyStacksReturnsEmpty() {
-        assumeTrue(GUN_DATA_BOUND, "GUN_DATA DeferredHolder not bound headless; skipping");
         ItemStack empty = ItemStack.EMPTY;
         assertEquals(OptionalInt.empty(),
                 PanelLogic.locateGunSlot(List.of(empty, empty, empty), UUID.randomUUID()));
     }
 
-    /**
-     * A gun stack carrying a matching instance uuid is located at its index.
-     */
+    /** A gun stack carrying a matching instance uuid is located at its index. */
     @Test
     void locateGunSlot_matchingGunIsFoundAtItsIndex() {
-        assumeTrue(GUN_DATA_BOUND, "GUN_DATA DeferredHolder not bound headless; skipping");
         UUID gunUuid = UUID.randomUUID();
         List<ItemStack> items = List.of(
                 new ItemStack(newUniqueItem("other")),
@@ -188,16 +230,14 @@ class PanelLogicTest {
     /** A non-matching uuid is not found. */
     @Test
     void locateGunSlot_wrongUuidReturnsEmpty() {
-        assumeTrue(GUN_DATA_BOUND, "GUN_DATA DeferredHolder not bound headless; skipping");
         List<ItemStack> items = List.of(gunWithUuid(UUID.randomUUID()));
         assertEquals(OptionalInt.empty(), PanelLogic.locateGunSlot(items, UUID.randomUUID()));
     }
 
-    /** Builds a stack carrying {@code gun_data} for the given instance uuid. */
+    /** Builds a stack whose item is reported as carrying gun data for the given instance uuid. */
     private static ItemStack gunWithUuid(UUID gunUuid) {
-        ItemStack stack = new ItemStack(newUniqueItem("gun"));
-        stack.set(ModularShootDataComponents.GUN_DATA.get(),
-                GunData.create(ResourceLocation.parse("modularshoot:test_gun"), gunUuid));
-        return stack;
+        Item item = newUniqueItem("gun");
+        GUN_UUIDS.put(item, gunUuid);
+        return new ItemStack(item);
     }
 }

@@ -1,15 +1,13 @@
 package org.yanbwe.modularshootpanel.client;
 
-import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
 
 import javax.annotation.Nullable;
 
-import org.yanbwe.modularshoot.ModularShootAPI;
-import org.yanbwe.modularshoot.component.GunData;
-import org.yanbwe.modularshoot.component.ModularShootDataComponents;
+import org.yanbwe.modularshoot.api.GunDataView;
+import org.yanbwe.modularshoot.api.ModularShootAPI;
 import org.yanbwe.modularshootpanel.server.PanelLogic;
 
 import net.minecraft.core.RegistryAccess;
@@ -40,10 +38,11 @@ import net.minecraft.world.item.ItemStack;
  *       {@code gunInstanceUuid}, never its slot index — this prevents mis-identifying
  *       a gun after an inventory slot shuffle.</li>
  *   <li><strong>Dirty-driven panel refresh:</strong> whenever the target gun's
- *       {@code GUN_DATA} component changes (e.g. after an install/uninstall the
- *       server writes the updated data back to the client) or the target itself
- *       changes, the {@link #dirty} flag is set. Later tasks poll
- *       {@link #consumeDirty()} to refresh the panel UI.</li>
+ *       gun data changes (detected by comparing its data revision through
+ *       {@link ModularShootAPI#getGunDataRevision(ItemStack)} — e.g. after an
+ *       install/uninstall the server writes the updated data back to the
+ *       client) or the target itself changes, the {@link #dirty} flag is set.
+ *       Later tasks poll {@link #consumeDirty()} to refresh the panel UI.</li>
  * </ul>
  *
  * <p>This class holds <em>client-side instance state only</em> — it never talks
@@ -66,15 +65,19 @@ public final class TargetGunManager {
     private UUID targetUuid;
 
     /**
-     * A defensive copy of the most recently observed valid target gun stack.
-     *
-     * <p>Stores {@code stack.copy()} semantics — a full deep copy including
-     * components — so later {@link #tick(Player)} calls can detect whether the
-     * live stack's {@code GUN_DATA} component changed by comparing
-     * {@code Objects.equals(stack.get(GUN_DATA), cached.get(GUN_DATA))}.</p>
+     * Gun-data revision of the target at the last observation. Each
+     * {@link #tick(Player)} compares the live stack's revision through
+     * {@link ModularShootAPI#getGunDataRevision(ItemStack)} against this value
+     * instead of deep-comparing components.
      */
-    @Nullable
-    private ItemStack cachedGun;
+    private long cachedRevision;
+
+    /**
+     * Whether {@link #cachedRevision} has been observed yet. Revision {@code 0}
+     * is a valid value (a stack without gun data), so this flag distinguishes
+     * "not observed" from "observed zero".
+     */
+    private boolean hasRevision;
 
     /**
      * Whether the panel data is stale and needs a refresh. Set whenever the
@@ -104,10 +107,10 @@ public final class TargetGunManager {
      * <ol>
      *   <li><strong>Existing target re-validation:</strong> if a target is set,
      *       look up its gun slot via {@link PanelLogic#locateGunSlot}. Found —
-     *       capture the current stack and mark dirty if its {@code GUN_DATA}
-     *       differs from the cached copy. Not found (target invalidated) — fall
-     *       back to the main hand if it still holds a gun, otherwise clear the
-     *       target entirely ({@code targetUuid = null}).</li>
+     *       compare the live stack's gun-data revision with the last observed
+     *       revision and mark dirty when it changed. Not found (target
+     *       invalidated) — fall back to the main hand if it still holds a gun,
+     *       otherwise clear the target entirely ({@code targetUuid = null}).</li>
      *   <li><strong>Default main-hand target:</strong> when there is still no
      *       target (or on first call) and the main hand holds a gun, adopt it
      *       as the default target.</li>
@@ -123,20 +126,23 @@ public final class TargetGunManager {
             OptionalInt slot = PanelLogic.locateGunSlot(player.getInventory().items, this.targetUuid);
             if (slot.isPresent()) {
                 ItemStack live = player.getInventory().getItem(slot.getAsInt());
-                if (this.cachedGun == null || !sameGunData(this.cachedGun, live)) {
-                    this.cachedGun = live.copy();
+                long revision = ModularShootAPI.getGunDataRevision(live);
+                if (!this.hasRevision || revision != this.cachedRevision) {
+                    this.cachedRevision = revision;
+                    this.hasRevision = true;
                     this.dirty = true;
                 }
             } else {
                 // Target gun no longer in the player's inventory: fall back to main hand.
                 ItemStack mainHand = player.getMainHandItem();
-                Optional<GunData> gunData = ModularShootAPI.getGunData(mainHand);
+                Optional<GunDataView> gunData = ModularShootAPI.getGunData(mainHand);
                 if (gunData.isPresent()) {
                     this.targetUuid = gunData.get().gunInstanceUuid();
-                    this.cachedGun = mainHand.copy();
+                    rememberRevision(mainHand);
                 } else {
                     this.targetUuid = null;
-                    this.cachedGun = null;
+                    this.hasRevision = false;
+                    this.cachedRevision = 0L;
                 }
                 this.dirty = true;
             }
@@ -145,10 +151,10 @@ public final class TargetGunManager {
         // Default target rule: main-hand gun when no target is currently set.
         if (this.targetUuid == null && ModularShootAPI.isGun(player.getMainHandItem(), player.registryAccess())) {
             ItemStack mainHand = player.getMainHandItem();
-            Optional<GunData> gunData = ModularShootAPI.getGunData(mainHand);
+            Optional<GunDataView> gunData = ModularShootAPI.getGunData(mainHand);
             if (gunData.isPresent()) {
                 this.targetUuid = gunData.get().gunInstanceUuid();
-                this.cachedGun = mainHand.copy();
+                rememberRevision(mainHand);
                 this.dirty = true;
             }
         }
@@ -173,12 +179,12 @@ public final class TargetGunManager {
         if (stack == null || !ModularShootAPI.isGun(stack, access)) {
             return false;
         }
-        Optional<GunData> gunData = ModularShootAPI.getGunData(stack);
+        Optional<GunDataView> gunData = ModularShootAPI.getGunData(stack);
         if (gunData.isEmpty()) {
             return false;
         }
         this.targetUuid = gunData.get().gunInstanceUuid();
-        this.cachedGun = stack.copy();
+        rememberRevision(stack);
         this.dirty = true;
         return true;
     }
@@ -238,23 +244,21 @@ public final class TargetGunManager {
      *
      * <p>Called by later tasks (e.g. after a successful install/uninstall
      * result is applied) to force the panel UI to refresh even though the
-     * {@code GUN_DATA} comparison in {@link #tick(Player)} may not have
-     * detected a change yet.</p>
+     * revision comparison in {@link #tick(Player)} may not have detected a
+     * change yet.</p>
      */
     public void markDirty() {
         this.dirty = true;
     }
 
     /**
-     * Compares the {@code GUN_DATA} component of two stacks for equality.
+     * Records the current gun-data revision of the given target stack as the
+     * last observed revision.
      *
-     * @param a the first stack (cached copy); must not be {@code null}
-     * @param b the second stack (live); must not be {@code null}
-     * @return {@code true} when both carry the same {@code GUN_DATA} component
+     * @param gun the newly adopted target stack; must not be {@code null}
      */
-    private static boolean sameGunData(ItemStack a, ItemStack b) {
-        return Objects.equals(
-                a.get(ModularShootDataComponents.GUN_DATA),
-                b.get(ModularShootDataComponents.GUN_DATA));
+    private void rememberRevision(ItemStack gun) {
+        this.cachedRevision = ModularShootAPI.getGunDataRevision(gun);
+        this.hasRevision = true;
     }
 }
